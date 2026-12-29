@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Atlas de Calidad del Agua | Moquegua</title>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="data/datos.js"></script>
+
+<style>
+:root {
+  --azul:#0b2c44;
+  --azul-2:#145c7d;
+  --celeste:#0ea5b7;
+  --aqua:#5eead4;
+  --esmeralda:#10b981;
+  --ambar:#f59e0b;
+  --coral:#f43f5e;
+  --fondo:#eaf3f7;
+  --superficie:#ffffff;
+  --borde:#cfe0ea;
+  --texto:#162b3a;
+  --muted:#526b7d;
+}
+*, *::before, *::after { box-sizing:border-box; }
+html { scroll-behavior:smooth; }
+body {
+  margin:0;
+  font-family:"Segoe UI",system-ui,-apple-system,Arial,sans-serif;
+  background:
+    radial-gradient(circle at 12% 8%, rgba(14,165,183,.14), transparent 36%),
+    radial-gradient(circle at 88% 18%, rgba(16,185,129,.11), transparent 34%),
+    var(--fondo);
+  color:var(--texto);
+  line-height:1.45;
+}
+header {
+  position:relative;
+  overflow:hidden;
+  color:#fff;
+  padding:42px 5%;
+  border-bottom:4px solid var(--aqua);
+  background:
+    linear-gradient(120deg, rgba(9,36,56,.90) 0%, rgba(16,90,122,.82) 55%, rgba(14,165,183,.74) 100%),
+    url("https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=70") center/cover no-repeat;
+}
+.header-inner { position:relative; max-width:1440px; margin:auto; }
+header .badge {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  font-size:11px;
+  letter-spacing:.08em;
+  text-transform:uppercase;
+  background:rgba(94,234,212,.20);
+  border:1px solid rgba(94,234,212,.45);
+  color:#e6fffb;
+  padding:5px 12px;
+  border-radius:999px;
+  margin-bottom:12px;
+}
+header h1 { margin:0 0 8px; font-size:clamp(26px,3.2vw,38px); text-shadow:0 2px 12px rgba(0,0,0,.25); }
+header p { margin:4px 0; color:rgba(255,255,255,.93); font-size:14px; }
+.header-chips {
+  display:flex;
+  gap:10px;
+  flex-wrap:wrap;
+  margin-top:14px;
+}
+.chip {
+  font-size:12px;
+  padding:5px 11px;
+  border-radius:999px;
+  background:rgba(255,255,255,.14);
+  border:1px solid rgba(255,255,255,.24);
+  backdrop-filter:blur(4px);
+}
+
+nav {
+  position:sticky;
+  top:0;
+  z-index:500;
+  background:rgba(255,255,255,.95);
+  backdrop-filter:blur(8px);
+  border-bottom:1px solid var(--borde);
+}
+.nav-inner {
+  max-width:1440px;
+  margin:auto;
+  padding:12px 5%;
+  display:flex;
+  gap:22px;
+  flex-wrap:wrap;
+}
+nav a {
+  color:var(--azul);
+  text-decoration:none;
+  font-weight:600;
+  font-size:14px;
+  padding:4px 0;
+  border-bottom:2px solid transparent;
+}
+nav a:hover { color:var(--celeste); border-bottom-color:var(--celeste); }
+
+main { max-width:1440px; margin:auto; padding:24px 5%; }
+.panel {
+  background:var(--superficie);
+  border:1px solid var(--borde);
+  border-radius:16px;
+  padding:20px 22px;
+  box-shadow:0 8px 24px rgba(11,44,68,.06);
+  margin-bottom:20px;
+}
+.contexto-grid {
+  display:grid;
+  grid-template-columns:1.6fr 1fr;
+  gap:18px;
+  align-items:center;
+}
+.contexto-foto {
+  height:124px;
+  border-radius:12px;
+  border:1px solid var(--borde);
+  background:
+    linear-gradient(180deg, rgba(11,44,68,.08), rgba(11,44,68,.55)),
+    url("https://images.unsplash.com/photo-1439066615861-d1af74d74000?auto=format&fit=crop&w=900&q=70") center/cover no-repeat;
+  display:flex;
+  align-items:flex-end;
+  padding:12px 14px;
+  color:#fff;
+  font-size:12px;
+  font-weight:600;
+}
+
+.indicadores {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:16px;
+  margin-bottom:20px;
+}
+.kpi {
+  background:linear-gradient(180deg,#ffffff 0%,#f7fbfd 100%);
+  border:1px solid var(--borde);
+  border-radius:16px;
+  padding:18px 20px;
+  box-shadow:0 6px 20px rgba(11,44,68,.06);
+  position:relative;
+  overflow:hidden;
+}
+.kpi::before {
+  content:"";
+  position:absolute;
+  inset:0 0 auto 0;
+  height:5px;
+}
+.kpi:nth-child(1)::before { background:linear-gradient(90deg,#0b2c44,#0ea5b7); }
+.kpi:nth-child(2)::before { background:linear-gradient(90deg,#0ea5b7,#10b981); }
+.kpi:nth-child(3)::before { background:linear-gradient(90deg,#145c7d,#6366f1); }
+.kpi:nth-child(4)::before { background:linear-gradient(90deg,#f59e0b,#0ea5b7); }
+.kpi h3 { margin:0 0 8px; font-size:12px; letter-spacing:.06em; color:var(--muted); text-transform:uppercase; }
+.kpi .numero { font-size:31px; font-weight:700; color:var(--azul); }
+.kpi .sub { font-size:12px; color:var(--muted); margin-top:4px; }
+
+.filtros {
+  display:grid;
+  grid-template-columns:repeat(5,1fr);
+  gap:14px;
+  align-items:end;
+}
+label { display:block; font-size:12px; font-weight:700; color:var(--azul); margin-bottom:6px; text-transform:uppercase; letter-spacing:.04em; }
+input,select {
+  width:100%;
+  padding:10px 12px;
+  border:1px solid #bcd2df;
+  border-radius:10px;
+  background:#fbfdfe;
+  color:var(--texto);
+  font-size:14px;
+}
+input:focus,select:focus {
+  outline:none;
+  border-color:var(--celeste);
+  box-shadow:0 0 0 3px rgba(14,165,183,.16);
+}
+button {
+  border:0;
+  border-radius:10px;
+  padding:11px 16px;
+  background:linear-gradient(135deg,var(--azul),var(--azul-2));
+  color:#fff;
+  font-weight:600;
+  cursor:pointer;
+  transition:.15s ease;
+}
+button:hover:not(:disabled) { background:linear-gradient(135deg,var(--celeste),var(--esmeralda)); }
+button:disabled { opacity:.45; cursor:not-allowed; }
+
+.seccion-hdr {
+  display:flex;
+  justify-content:space-between;
+  align-items:baseline;
+  gap:12px;
+  flex-wrap:wrap;
+  margin:28px 0 12px;
+}
+.seccion-hdr h2 { margin:0; font-size:21px; color:var(--azul); }
+.seccion-hdr .meta { font-size:13px; color:var(--muted); }
+
+#mapa { height:540px; border-radius:16px; border:1px solid var(--borde); overflow:hidden; box-shadow:0 8px 24px rgba(11,44,68,.07); }
+
+.graficos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:18px; }
+.grafico {
+  background:linear-gradient(180deg,#ffffff 0%,#fafdfe 100%);
+  border:1px solid var(--borde);
+  border-radius:16px;
+  padding:18px 20px;
+  min-width:0;
+  display:flex;
+  flex-direction:column;
+  box-shadow:0 6px 20px rgba(11,44,68,.05);
+}
+.grafico-top { display:flex; justify-content:space-between; align-items:flex-start; gap:8px; margin-bottom:10px; }
+.grafico h3 { margin:0; font-size:15px; color:var(--azul); }
+.grafico .pill {
+  font-size:11px;
+  background:linear-gradient(135deg,#e0f7fa,#dcfce7);
+  color:#0c5b6d;
+  border:1px solid rgba(14,165,183,.25);
+  padding:3px 10px;
+  border-radius:999px;
+  white-space:nowrap;
+  font-weight:700;
+}
+.grafico .canvas-wrap { position:relative; height:300px; width:100%; }
+
+.tabla-barra { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+.tabla-contenedor { overflow-x:auto; background:var(--superficie); border:1px solid var(--borde); border-radius:16px; box-shadow:0 6px 20px rgba(11,44,68,.05); }
+table { width:100%; border-collapse:collapse; font-size:13px; }
+th,td { padding:11px 13px; border-bottom:1px solid #e6f0f5; text-align:left; }
+th { background:#e6f3f8; color:var(--azul); font-weight:700; position:sticky; top:0; }
+tr:hover td { background:#f0f9fc; }
+.tag-ld {
+  display:inline-block;
+  background:#fef3c7;
+  color:#92400e;
+  border:1px solid #fcd34d;
+  border-radius:999px;
+  padding:1px 8px;
+  font-weight:600;
+  font-size:12px;
+}
+.controles-tabla { display:flex; align-items:center; gap:10px; padding:14px 16px; flex-wrap:wrap; }
+
+footer {
+  margin-top:36px;
+  background:linear-gradient(135deg,#092438,#125270);
+  color:#fff;
+  text-align:center;
+  padding:24px 5%;
+  font-size:13px;
+}
+@media(max-width:1080px) { .filtros { grid-template-columns:repeat(2,1fr); } .contexto-grid { grid-template-columns:1fr; } }
+@media(max-width:820px) { .indicadores,.graficos { grid-template-columns:1fr 1fr; } }
+@media(max-width:540px) { .indicadores,.filtros,.graficos { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="badge">Observatorio Ambiental · Cuenca &amp; Agua Superficial</div>
+    <h1>Atlas de Calidad del Agua — Moquegua</h1>
+    <p>Análisis espacio-temporal de estaciones de monitoreo · Fuente: OEFA · Periodo 2013–2026</p>
+    <div class="header-chips">
+      <span class="chip">💧 Hidrología superficial</span>
+      <span class="chip">🧪 Metales y parámetros fisicoquímicos</span>
+      <span class="chip">⚠️ Marcado de censurados (&lt;LD)</span>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <div class="nav-inner">
+    <a href="#inicio">Resumen</a>
+    <a href="#mapa-seccion">Mapa</a>
+    <a href="#estadisticas">Estadísticas</a>
+    <a href="#directorio">Directorio</a>
+  </div>
+</nav>
+
+<main>
+  <section id="inicio" class="panel contexto-grid">
+    <div>
+      <h2 style="margin:0 0 6px;color:var(--azul);font-size:19px;">Contexto analítico</h2>
+      <p style="margin:0;color:var(--muted);">
+        Formato columnar optimizado para cargas grandes. Al filtrar por un <strong>año</strong>,
+        la serie temporal cambia a un <strong>perfil mensual (Ene–Dic)</strong> y la dispersión destaca
+        los valores cuantificables frente a registros censurados (<strong>&lt;LD</strong>).
+      </p>
+    </div>
+    <div class="contexto-foto">
+      <span>Red de monitoreo · Moquegua (OEFA)</span>
+    </div>
+  </section>
+
+  <section class="indicadores">
+    <div class="kpi">
+      <h3>Registros analíticos</h3>
+      <div class="numero" id="kpi-registros">0</div>
+      <div class="sub">Filas filtradas</div>
+    </div>
+    <div class="kpi">
+      <h3>Puntos de monitoreo</h3>
+      <div class="numero" id="kpi-puntos">0</div>
+      <div class="sub">Estaciones georreferenciadas</div>
+    </div>
+    <div class="kpi">
+      <h3>Parámetros</h3>
+      <div class="numero" id="kpi-parametros">0</div>
+      <div class="sub">Variables evaluadas</div>
+    </div>
+    <div class="kpi">
+      <h3>Cobertura temporal</h3>
+      <div class="numero" id="kpi-anios">0</div>
+      <div class="sub" id="kpi-rango">—</div>
+    </div>
+  </section>
+
+  <section class="panel filtros">
+    <div>
+      <label for="f-anio">Año</label>
+      <select id="f-anio"><option value="Todos">Todos los años</option></select>
+    </div>
+    <div>
+      <label for="f-grupo">Grupo analítico</label>
+      <select id="f-grupo"><option value="Todos">Todos los grupos</option></select>
+    </div>
+    <div>
+      <label for="f-parametro">Parámetro</label>
+      <select id="f-parametro"><option value="Todos">Todos los parámetros</option></select>
+    </div>
+    <div>
+      <label for="f-buscar">Punto de monitoreo</label>
+      <input id="f-buscar" placeholder="Ej. PT-01, Río Tambo...">
+    </div>
+    <div>
+      <button type="button" onclick="limpiarFiltros()">Limpiar filtros</button>
+    </div>
+  </section>
+
+  <section id="mapa-seccion">
+    <div class="seccion-hdr">
+      <h2>Mapa interactivo de estaciones</h2>
+      <span class="meta" id="meta-mapa">Cargando puntos...</span>
+    </div>
+    <div id="mapa"></div>
+  </section>
+
+  <section id="estadisticas">
+    <div class="seccion-hdr">
+      <h2>Estadísticas ambientales</h2>
+      <span class="meta" id="meta-parametro-activo">Parámetro de referencia: —</span>
+    </div>
+    <div class="graficos">
+      <div class="grafico">
+        <div class="grafico-top">
+          <h3 id="titulo-temporal">Evolución temporal</h3>
+          <span class="pill" id="pill-temporal">Promedio</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="grafico-anual"></canvas></div>
+      </div>
+      <div class="grafico">
+        <div class="grafico-top">
+          <h3>Registros por parámetro (Top 10)</h3>
+          <span class="pill">Frecuencia</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="grafico-parametros"></canvas></div>
+      </div>
+      <div class="grafico">
+        <div class="grafico-top">
+          <h3>Composición por grupo analítico</h3>
+          <span class="pill">Proporción</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="grafico-grupos"></canvas></div>
+      </div>
+      <div class="grafico">
+        <div class="grafico-top">
+          <h3 id="titulo-dispersion">Dispersión de resultados</h3>
+          <span class="pill" id="pill-dispersion">Valores numéricos</span>
+        </div>
+        <div class="canvas-wrap"><canvas id="grafico-dispersion"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="directorio">
+    <div class="seccion-hdr">
+      <h2>Directorio de monitoreos</h2>
+      <span class="meta" id="contador-tabla">Registros encontrados: 0</span>
+    </div>
+    <div class="tabla-barra">
+      <button type="button" onclick="descargarCSV()">Descargar CSV filtrado</button>
+    </div>
+    <div class="tabla-contenedor">
+      <table>
+        <thead>
+          <tr>
+            <th>Punto de monitoreo</th>
+            <th>Año</th>
+            <th>Mes</th>
+            <th>Parámetro</th>
+            <th>Grupo</th>
+            <th>Resultado</th>
+            <th>Unidad</th>
+          </tr>
+        </thead>
+        <tbody id="tabla-datos"></tbody>
+      </table>
+      <div class="controles-tabla">
+        <button type="button" id="btn-prev" onclick="paginaAnterior()">Anterior</button>
+        <button type="button" id="btn-next" onclick="paginaSiguiente()">Siguiente</button>
+        <span id="paginacion"></span>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  Atlas de Calidad del Agua · Moquegua · Fuente: OEFA (2013–2026)
+</footer>
+
+<script>
+if (!window.ATLAS_DATA) {
+  document.body.innerHTML = "<h2 style='padding:24px'>Error: no se encontró data/datos.js. Ejecuta primero el script R.</h2>";
+  throw new Error("No se cargaron los datos.");
+}
+
+const DATA = window.ATLAS_DATA;
+const PUNTOS = Array.isArray(DATA.puntos) ? DATA.puntos : [];
+const LIMITE = DATA.limite || null;
+
+function hidratarRegistros(data) {
+  if (Array.isArray(data.registros)) return data.registros;
+  const col = data.registros_col || {};
+  const dict = data.dict || {};
+  const n = (col.p || []).length;
+  const out = new Array(n);
+
+  for (let i = 0; i < n; i++) {
+    const pi = col.p[i];
+    const pai = col.pa[i];
+    const gi = col.g[i];
+    const ui = col.u[i];
+    out[i] = {
+      punto_muestreo: pi >= 0 ? (dict.puntos[pi] || "") : "",
+      clave: pi >= 0 ? (dict.claves[pi] || "") : "",
+      anho: col.a[i],
+      mes: col.m[i],
+      mes_num: col.mn[i],
+      parametro: pai >= 0 ? (dict.parametros[pai] || "") : "",
+      grupo_analitico: gi >= 0 ? (dict.grupos[gi] || "") : "",
+      resultado: col.r[i],
+      resultado_num: col.rn[i],
+      es_censurado: Boolean(col.c && col.c[i]),
+      unidad_medida_parametro: ui >= 0 ? (dict.unidades[ui] || "") : ""
+    };
+  }
+  return out;
+}
+
+const REGISTROS = hidratarRegistros(DATA);
+const MESES = ["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const PALETA = ["#0ea5b7","#10b981","#f59e0b","#6366f1","#f43f5e","#0284c7","#84cc16","#ec4899"];
+let pagina = 0;
+const porPagina = 15;
+let charts = {};
+
+const texto = v => v == null ? "" : String(v);
+const numero = v => {
+  if (v === null || v === undefined || v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+const formato = v => Number(v || 0).toLocaleString("es-PE");
+const escapar = v => texto(v).replace(/[&<>"']/g, c => ({
+  "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+}[c]));
+
+function filasParaFiltro(excluir) {
+  const anio = document.getElementById("f-anio").value;
+  const grupo = document.getElementById("f-grupo").value;
+  const parametro = document.getElementById("f-parametro").value;
+  const buscar = document.getElementById("f-buscar").value.toLowerCase().trim();
+
+  return REGISTROS.filter(d => {
+    if (excluir !== "anio" && anio !== "Todos" && String(d.anho) !== anio) return false;
+    if (excluir !== "grupo" && grupo !== "Todos" && String(d.grupo_analitico || "") !== grupo) return false;
+    if (excluir !== "parametro" && parametro !== "Todos" && String(d.parametro || "") !== parametro) return false;
+    if (buscar && !texto(d.punto_muestreo).toLowerCase().includes(buscar)) return false;
+    return true;
+  });
+}
+
+function llenarFiltroDinamico(id, valores, etiqueta) {
+  const select = document.getElementById(id);
+  const actual = select.value || "Todos";
+  const unicos = [...new Set(valores.filter(v => v != null && String(v).trim() !== "").map(String))];
+  unicos.sort((a,b) => a.localeCompare(b, "es", { numeric:true, sensitivity:"base" }));
+
+  select.innerHTML = "";
+  const op0 = document.createElement("option");
+  op0.value = "Todos";
+  op0.textContent = etiqueta;
+  select.appendChild(op0);
+
+  unicos.forEach(v => {
+    const op = document.createElement("option");
+    op.value = v;
+    op.textContent = v;
+    select.appendChild(op);
+  });
+  select.value = unicos.includes(actual) ? actual : "Todos";
+}
+
+function actualizarFiltrosDinamicos() {
+  llenarFiltroDinamico("f-anio", filasParaFiltro("anio").map(d => d.anho), "Todos los años");
+  llenarFiltroDinamico("f-grupo", filasParaFiltro("grupo").map(d => d.grupo_analitico), "Todos los grupos");
+  llenarFiltroDinamico("f-parametro", filasParaFiltro("parametro").map(d => d.parametro), "Todos los parámetros");
+}
+
+const datosFiltrados = () => filasParaFiltro(null);
+
+const mapa = L.map("mapa");
+const baseOSM = L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", { attribution:"&copy; OpenStreetMap" });
+const satelite = L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}", { attribution:"Tiles &copy; Esri" });
+baseOSM.addTo(mapa);
+L.control.layers({ "Mapa base":baseOSM, "Imagen satelital":satelite }).addTo(mapa);
+
+let capaLimite = null;
+if (LIMITE) {
+  try {
+    capaLimite = L.geoJSON(LIMITE, {
+      style:{ color:"#0b2c44", weight:2.5, fillColor:"#0ea5b7", fillOpacity:0.12 }
+    }).addTo(mapa);
+  } catch (e) { console.warn(e); }
+}
+const capaPuntos = L.layerGroup().addTo(mapa);
+
+function actualizarMapa(datos) {
+  capaPuntos.clearLayers();
+  const claves = new Set(datos.map(d => d.clave).filter(Boolean));
+  const coords = [];
+
+  PUNTOS.filter(p => claves.has(p.clave)).forEach(p => {
+    const lat = numero(p.latitud), lng = numero(p.longitud);
+    if (lat === null || lng === null) return;
+    const popup = `
+      <b>${escapar(p.punto_muestreo)}</b><br>
+      Registros: ${formato(p.total_registros)}<br>
+      Parámetros: ${formato(p.total_parametros)}<br>
+      Periodo: ${texto(p.anho_inicio)} – ${texto(p.anho_fin)}
+    `;
+    L.circleMarker([lat, lng], {
+      radius:7.5, color:"#ffffff", weight:2, fillColor:"#0ea5b7", fillOpacity:0.95
+    }).bindPopup(popup).addTo(capaPuntos);
+    coords.push([lat, lng]);
+  });
+
+  document.getElementById("meta-mapa").textContent = `${coords.length} puntos visibles en el filtro actual`;
+  if (coords.length > 0 && datos.length !== REGISTROS.length) {
+    mapa.fitBounds(coords, { padding:[28,28], maxZoom:13 });
+  }
+}
+
+if (capaLimite && capaLimite.getBounds().isValid()) mapa.fitBounds(capaLimite.getBounds());
+else mapa.setView([-17.1, -70.9], 8);
+
+function actualizarIndicadores(datos) {
+  const anios = [...new Set(datos.map(d => numero(d.anho)).filter(n => n !== null))].sort((a,b) => a - b);
+  document.getElementById("kpi-registros").textContent = formato(datos.length);
+  document.getElementById("kpi-puntos").textContent = formato(new Set(datos.map(d => d.clave).filter(Boolean)).size);
+  document.getElementById("kpi-parametros").textContent = formato(new Set(datos.map(d => d.parametro).filter(Boolean)).size);
+  document.getElementById("kpi-anios").textContent = formato(anios.length);
+  document.getElementById("kpi-rango").textContent = anios.length ? `${anios[0]} – ${anios[anios.length - 1]}` : "Sin datos";
+}
+
+const pluginVacio = {
+  id: "mensajeVacio",
+  afterDraw(chart, args, opts) {
+    const tieneDatos = chart.data.datasets.some(ds => {
+      if (!Array.isArray(ds.data)) return false;
+      return ds.data.some(v => {
+        if (v == null) return false;
+        if (typeof v === "object") return Number.isFinite(v.y);
+        return Number.isFinite(v);
+      });
+    });
+    if (tieneDatos) return;
+    const { ctx, chartArea } = chart;
+    if (!chartArea) return;
+    ctx.save();
+    ctx.fillStyle = "#526b7d";
+    ctx.font = "600 13px 'Segoe UI', Arial, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(
+      opts?.texto || "Sin valores numéricos cuantificables (posibles datos <LD)",
+      (chartArea.left + chartArea.right) / 2,
+      (chartArea.top + chartArea.bottom) / 2
+    );
+    ctx.restore();
+  }
+};
+
+function renderChart(id, config) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(document.getElementById(id), {
+    ...config,
+    plugins: [pluginVacio, ...(config.plugins || [])],
+    options: {
+      responsive:true,
+      maintainAspectRatio:false,
+      plugins:{
+        legend:{ position:"bottom" },
+        mensajeVacio:{ texto: config.textoVacio }
+      },
+      ...(config.options || {})
+    }
+  });
+}
+
+function actualizarGraficos(datos) {
+  const anioSel = document.getElementById("f-anio").value;
+  let paramSel = document.getElementById("f-parametro").value;
+
+  if (paramSel === "Todos") {
+    const freq = {};
+    datos.forEach(d => { if (d.parametro) freq[d.parametro] = (freq[d.parametro] || 0) + 1; });
+    paramSel = Object.entries(freq).sort((a,b) => b[1] - a[1])[0]?.[0] || "";
+  }
+
+  const baseParam = datos.filter(d => d.parametro === paramSel);
+  const censuradosCount = baseParam.filter(d => d.es_censurado || numero(d.resultado_num) === null).length;
+
+  const uFreq = {};
+  baseParam.forEach(d => {
+    const u = d.unidad_medida_parametro || "Sin unidad";
+    uFreq[u] = (uFreq[u] || 0) + 1;
+  });
+  const unidadSel = Object.entries(uFreq).sort((a,b) => b[1] - a[1])[0]?.[0] || "";
+
+  const serieNum = baseParam.filter(
+    d => numero(d.resultado_num) !== null && (d.unidad_medida_parametro || "Sin unidad") === unidadSel
+  );
+
+  document.getElementById("meta-parametro-activo").textContent = paramSel
+    ? `${paramSel} (${unidadSel || "s/u"}) · cuantificables: ${serieNum.length} · censurados/no num.: ${censuradosCount}`
+    : "Sin datos para el filtro";
+
+  const esAnio = anioSel !== "Todos";
+  const etiquetasX = esAnio
+    ? MESES
+    : [...new Set(serieNum.map(d => numero(d.anho)).filter(n => n !== null))].sort((a,b) => a - b);
+
+  const proms = etiquetasX.map((et, idx) => {
+    const vals = serieNum
+      .filter(d => esAnio ? numero(d.mes_num) === idx + 1 : numero(d.anho) === et)
+      .map(d => numero(d.resultado_num));
+    return vals.length ? vals.reduce((a,b) => a + b, 0) / vals.length : null;
+  });
+
+  document.getElementById("titulo-temporal").textContent = esAnio ? `Perfil mensual (${anioSel})` : "Evolución interanual";
+  document.getElementById("pill-temporal").textContent = serieNum.length ? "Promedio" : "Sin cuantificables";
+
+  renderChart("grafico-anual", {
+    type:"line",
+    textoVacio: `No hay valores numéricos para ${paramSel || "el parámetro"} en este filtro`,
+    data:{
+      labels:etiquetasX,
+      datasets:[{
+        label:`${paramSel || "Parámetro"} (${unidadSel})`,
+        data:proms,
+        borderColor:"#0ea5b7",
+        backgroundColor:"rgba(14,165,183,.22)",
+        fill:true,
+        spanGaps:true,
+        tension:0.32,
+        pointRadius:4.5,
+        pointBackgroundColor:"#0b2c44"
+      }]
+    },
+    options:{ scales:{ y:{ beginAtZero:false } } }
+  });
+
+  const ptsNum = serieNum
+    .map(d => ({ x:esAnio ? numero(d.mes_num) : numero(d.anho), y:numero(d.resultado_num) }))
+    .filter(p => p.x !== null && p.y !== null);
+
+  const ptsCens = baseParam
+    .filter(d => d.es_censurado || numero(d.resultado_num) === null)
+    .map(d => ({ x:esAnio ? numero(d.mes_num) : numero(d.anho), y:0 }))
+    .filter(p => p.x !== null);
+
+  document.getElementById("titulo-dispersion").textContent = esAnio ? `Distribución mensual (${anioSel})` : "Dispersión interanual";
+  document.getElementById("pill-dispersion").textContent = `${ptsNum.length} num · ${ptsCens.length} <LD/ND`;
+
+  renderChart("grafico-dispersion", {
+    type:"scatter",
+    textoVacio:"Sin registros con fecha/periodo válido",
+    data:{
+      datasets:[
+        { label:"Cuantificables", data:ptsNum, backgroundColor:"#0ea5b7", pointRadius:5.5 },
+        { label:"Censurados (<LD) / ND (ref. 0)", data:ptsCens, backgroundColor:"#f59e0b", pointStyle:"triangle", pointRadius:6.5 }
+      ]
+    },
+    options:{
+      scales:{
+        x: esAnio
+          ? { type:"linear", min:1, max:12, ticks:{ stepSize:1, callback:v => MESES[v-1] || v }, title:{ display:true, text:"Mes" } }
+          : { type:"linear", ticks:{ precision:0 }, title:{ display:true, text:"Año" } },
+        y:{ beginAtZero:true, title:{ display:true, text:unidadSel || "Resultado" } }
+      }
+    }
+  });
+
+  const pMap = {};
+  datos.forEach(d => { if (d.parametro) pMap[d.parametro] = (pMap[d.parametro] || 0) + 1; });
+  const topP = Object.entries(pMap).sort((a,b) => b[1] - a[1]).slice(0,10);
+
+  renderChart("grafico-parametros", {
+    type:"bar",
+    data:{
+      labels:topP.map(x => x[0]),
+      datasets:[{
+        label:"Registros",
+        data:topP.map(x => x[1]),
+        backgroundColor:topP.map((_, i) => PALETA[i % PALETA.length]),
+        borderRadius:8,
+        maxBarThickness:56
+      }]
+    },
+    options:{ scales:{ y:{ beginAtZero:true } } }
+  });
+
+  const gMap = {};
+  datos.forEach(d => {
+    const g = d.grupo_analitico || "Sin grupo";
+    gMap[g] = (gMap[g] || 0) + 1;
+  });
+  const topG = Object.entries(gMap).sort((a,b) => b[1] - a[1]);
+
+  renderChart("grafico-grupos", {
+    type:"doughnut",
+    data:{
+      labels:topG.map(x => `${x[0]} (${x[1]})`),
+      datasets:[{
+        data:topG.map(x => x[1]),
+        borderColor:"#ffffff",
+        borderWidth:2,
+        backgroundColor:topG.map((_, i) => PALETA[i % PALETA.length])
+      }]
+    },
+    options:{ cutout:"62%" }
+  });
+}
+
+function actualizarTabla(datos) {
+  const total = Math.max(1, Math.ceil(datos.length / porPagina));
+  pagina = Math.min(Math.max(0, pagina), total - 1);
+  const filas = datos.slice(pagina * porPagina, (pagina + 1) * porPagina);
+
+  document.getElementById("tabla-datos").innerHTML = filas.map(d => {
+    const resHtml = d.es_censurado
+      ? `<span class="tag-ld">${escapar(d.resultado)}</span>`
+      : escapar(d.resultado);
+    return `
+      <tr>
+        <td>${escapar(d.punto_muestreo)}</td>
+        <td>${escapar(d.anho)}</td>
+        <td>${escapar(MESES[(numero(d.mes_num) || 0) - 1] || d.mes)}</td>
+        <td>${escapar(d.parametro)}</td>
+        <td>${escapar(d.grupo_analitico)}</td>
+        <td>${resHtml}</td>
+        <td>${escapar(d.unidad_medida_parametro)}</td>
+      </tr>
+    `;
+  }).join("");
+
+  document.getElementById("contador-tabla").textContent = `Registros encontrados: ${formato(datos.length)}`;
+  document.getElementById("paginacion").textContent = `Página ${pagina + 1} de ${total}`;
+  document.getElementById("btn-prev").disabled = pagina === 0;
+  document.getElementById("btn-next").disabled = pagina >= total - 1 || datos.length === 0;
+}
+
+function paginaAnterior() { pagina = Math.max(0, pagina - 1); actualizarTabla(datosFiltrados()); }
+function paginaSiguiente() { pagina += 1; actualizarTabla(datosFiltrados()); }
+
+function descargarCSV() {
+  const datos = datosFiltrados();
+  const cols = ["punto_muestreo","anho","mes","parametro","grupo_analitico","resultado","unidad_medida_parametro"];
+  const esc = v => '"' + texto(v).replace(/"/g,'""') + '"';
+  const csv = [cols.join(";"), ...datos.map(d => cols.map(c => esc(d[c])).join(";"))].join("\n");
+  const blob = new Blob(["\uFEFF" + csv], { type:"text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "monitoreo_agua_moquegua.csv"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+function limpiarFiltros() {
+  ["f-anio","f-grupo","f-parametro"].forEach(id => document.getElementById(id).value = "Todos");
+  document.getElementById("f-buscar").value = "";
+  pagina = 0;
+  actualizarFiltrosDinamicos();
+  actualizarTodo();
+}
+
+function actualizarTodo() {
+  const datos = datosFiltrados();
+  actualizarIndicadores(datos);
+  actualizarMapa(datos);
+  actualizarGraficos(datos);
+  actualizarTabla(datos);
+}
+
+["f-anio","f-grupo","f-parametro"].forEach(id => {
+  document.getElementById(id).addEventListener("change", () => {
+    pagina = 0;
+    actualizarFiltrosDinamicos();
+    actualizarTodo();
+  });
+});
+document.getElementById("f-buscar").addEventListener("input", () => {
+  pagina = 0;
+  actualizarFiltrosDinamicos();
+  actualizarTodo();
+});
+
+actualizarFiltrosDinamicos();
+actualizarTodo();
+</script>
+</body>
+</html>
